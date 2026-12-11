@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment variables
+.env
+
+# Video files
+input/*
+output/*
+temp/*
+
+# Keep directory placeholders
+!input/.gitkeep
+!output/.gitkeep
+!temp/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
