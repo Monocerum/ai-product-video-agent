@@ -1,54 +1,60 @@
 # AI Product Video Editing Agent
 
-Edit product videos in Antigravity using a main editing agent, an independent reviewer, local
-footage analysis, and FFmpeg. The main agent analyzes the footage, develops edit candidates, and
-renders a vertical video; the reviewer checks the work at each stage. There is no separate Gemini
-API integration or API-key requirement.
+The Gemini API produces concise, timestamped video notes. An editor uses those notes to plan and
+render a product video, and an independent reviewer checks the plan and output. Clips remain in
+the order of the original sources.
 
-## Prerequisites
+## Setup
 
-- Antigravity with access to this workspace, its [agent skills](.agents/skills/), and a separate
-  reviewer agent.
-- FFmpeg and FFprobe available on `PATH`.
-- The agent must be able to inspect the video or extracted frames visually. If it cannot, it should
-  report the limitation rather than invent scene descriptions.
+- Python 3.10+ and FFmpeg/FFprobe on `PATH`.
+- Antigravity with access to this workspace and a separate reviewer agent.
+- A Gemini API key when uncached analysis is needed. Do not commit it or share it in chat.
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Running analysis uploads the supplied video files to Google's Gemini API and may incur charges.
+Use only footage you are authorized to upload. Gemini Files API uploads are retained by Google
+until they expire; consult Google's current data-retention terms before use.
 
 ## Usage
 
-1. Open this repository in Antigravity and provide one or more local video paths, for example
-   `input/product.mp4`. The existing `input/`, `temp/`, and `output/` directories are available for
-   footage, intermediate files, and finished videos.
-2. Ask the agent to use the `video-workflow` skill to edit the footage. Optionally supply editing
-   instructions and an output path. For example:
+Provide source videos and instructions to the `video-workflow` skill. It runs:
 
-   > Use video-workflow to create a concise vertical product showcase from
-   > `input/product.mp4`, highlighting the distinct features.
+```powershell
+python video_analysis.py "input\product.mp4" --output "output\scene_screenshots\run-id\scene-analysis.json"
+```
 
-3. The agent saves every source frame as a photo under `temp/<run-id>/frames/`, analyzes those
-   photos in order, and records a description of each in its frame manifest. It saves scene JSON
-   and screenshots under a unique
-   `output/scene_screenshots/<run-id>/` folder. It captures the start of every scene marked
-   `"keep"` in the JSON, then independently develops three plans sequentially, validates and
-   reviews them, and renders the selected plan. A separate reviewer compares every photo with its
-   description and checks the scene analysis, candidates, selected plan, and final output.
-   Clips remain in original source order; multiple sources follow their supplied order. The
-   default output is 1080x1920, 30 fps MP4 with H.264 video and AAC audio. Frame-by-frame photo
-   extraction can require substantial storage.
+Supply multiple source paths before `--output` in the desired source order. The output path must
+be new. When an API request is needed, the analyzer uses `GEMINI_API_KEY` if set; otherwise it
+prompts for the key with hidden input in an interactive terminal. Cached-only runs do not prompt.
+For noninteractive runs, set the environment variable in the analyzer's process environment. Do
+not paste the key into chat, a command, or a file.
 
-The analysis tracks distinct product parts, significant views, action takes, and failure intervals.
-The editor and reviewer use these to preserve complete actions and important views while excluding
-accidental movements and other failed footage.
+Gemini 4 Hydrogen analyzes each video in 30-second windows sampled at 2 fps and returns
+short structured action, shot-type, and usability notes. These values are configured in
+[video_analysis.py](./video_analysis.py). Timestamps are approximate and brief events can be
+missed; the editor or reviewer inspects specific source windows when needed.
 
-The workflow requires access to both skills and local media tools; it does not promise a particular
-Antigravity model or built-in video viewer. If independent review or a required check is
-unavailable, the agent reports the limitation rather than claiming the review passed. Existing
-output files must not be overwritten without permission.
+The editor uses the notes to select clips and plan framing, captions, and audio cues. A separate
+reviewer checks the notes, plan, and final video. The default render is 1080x1920, 30 fps MP4 with
+H.264 video and AAC audio. Existing outputs are not overwritten.
+
+## Caching
+
+Matching section analyses are reused from `temp/gemini-analysis-cache/`; identical results do not
+make another API request. Cache keys include the video content, section, model, sampling, prompt,
+and response schema. Cached notes can contain footage descriptions, so protect the cache like the
+source files. Delete specific cache files when a fresh analysis is needed.
+
+Gemini 4 Hydrogen supports **implicit** context caching, not explicit cache objects. Requests keep
+the system prompt and other shared settings stable; Google may reuse eligible matching prefixes,
+but cache hits and savings are not guaranteed. The analyzer reports API usage and cached token
+counts when provided. Different video windows are different inputs and need not share cached
+media context. See [Google's caching documentation](https://aistudio.google.com/docs/caching).
 
 ## Skills
 
-[video-workflow](.agents/skills/video-workflow/SKILL.md) contains the complete workflow: footage
-analysis, scene screenshots, story/feature/short-form planning, candidate selection, and rendering.
-[video-review](.agents/skills/video-review/SKILL.md) independently checks those artifacts and the
-rendered video against the original footage and user instructions.
-
-The previous Python/Gemini implementation and its tests are no longer part of the active workflow.
+- [video-workflow](.agents/skills/video-workflow/SKILL.md): analyze, edit, and render.
+- [video-review](.agents/skills/video-review/SKILL.md): independently review notes and output.
