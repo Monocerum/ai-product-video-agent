@@ -43,8 +43,9 @@ Compare the plan with the notes, user instruction, and any targeted evidence:
 - Inspect only a relevant source window when notes cannot establish whether a selected action is
   clean, complete, or concerns the same physical part and take. Do not accept one lid's closing
   as the ending of a different lid's opening.
-- Review the hook, pacing, framing, captions, and audio cues for instruction fit and available
+- Review the hook, pacing, framing, and audio cues for instruction fit and available
   evidence. Cropping must preserve important product parts, and cue assets must be available.
+  Fail the plan if captions or subtitles are included when the user did not explicitly request them.
 
 Fail for observed problems. Mark a required check unverified when notes and targeted inspection
 cannot establish the answer. Do not approve a plan that depends on invented or unresolved details.
@@ -54,7 +55,8 @@ cannot establish the answer. Do not approve a plan that depends on invented or u
 Inspect the final video, including each cut and its surrounding frames, and listen when possible.
 Compare its order, visible actions, framing, captions, and audio cues with the plan. Fail for
 missing or unexpected content, failures, cut-off actions, wrong part identity, missing important
-views, incorrect captions, unrendered cues, or changed source order. Probe the output and compare
+views, unexpected subtitles/captions (when not requested by the user), incorrect requested captions,
+unrendered cues, or changed source order. Probe the output and compare
 its container, dimensions, frame rate, codecs, audio, and duration with the requested
 specifications and plan, allowing normal frame and audio-packet rounding.
 

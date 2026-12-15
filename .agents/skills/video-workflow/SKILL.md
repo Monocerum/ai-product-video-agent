@@ -9,7 +9,10 @@ description: Analyze product videos with Gemini, create a concise edit plan, and
 
 You are a video editing agent. Run the Gemini video analyzer once for the supplied sources, use its
 short timestamped notes to choose clips and create a concise edit plan, then render the plan into
-one video. A separate `video-review` agent reviews the notes, plan, and final video. Inspect a
+one video. By default, a separate `video-review-agent` (using the `video-review` skill) runs
+alongside the main agent to review the notes, plan, and final video. If the user explicitly
+requests no review in their instruction, skip the `video-review-agent` checkpoints and note in the
+final report that independent review was skipped per user request. Inspect a
 specific source window only when notes leave an important detail uncertain.
 
 The Gemini analyzer uploads the source footage to Google's Gemini API. Tell the user this before
@@ -39,19 +42,25 @@ credentials, tool failures, and inaccessible footage explicitly.
    reduce input cost, but a cache hit is not guaranteed. Do not send duplicate requests just to
    prime a cache. Report failures rather than inventing notes.
 3. Use `scene-analysis.json` as the source of timestamped evidence. Each video has `video_id`,
-   `source_path`, `duration_sec`, and ordered `segments` with `start_sec`, `end_sec`, `action`,
-   `shot_type`, and `usability`. Times and boundaries are approximate: sampled video can miss brief
+   `source_path`, `duration_sec`, ordered `segments` (with `start_sec`, `end_sec`, `action`,
+   `shot_type`, `usability`, `keep`, `discard_reason`), and `kept_segments` (pre-filtered by
+   Gemini to exclude `blocked`, `fail`, `dead_air`, `setup`, and within-window `repetitive`
+   segments). Times and boundaries are approximate: sampled video can miss brief
    fails, transitions, or component movement. Do not claim frame-accurate or independently
    verified observations from these notes.
-4. Give the notes and user instruction to the separate `video-review` agent for its analysis
-   checkpoint. Address its findings before planning. Do not re-watch complete source videos: if
+4. Give the notes and user instruction to the separate `video-review-agent` for its analysis
+   checkpoint (unless the user explicitly requested no review). Address its findings before planning. Do not re-watch complete source videos: if
    notes leave a material detail unclear, inspect only the relevant source window and record the
    evidence and corrected bounds. If the uncertainty cannot be resolved, report it.
 
 ## 2. Create the edit plan
 
 Create one concise JSON plan using the notes and any targeted clarification. The editor decides
-the hook, progression, pacing, 9:16 framing and zoom, captions or callouts, and music/SFX cues.
+the hook, progression, pacing, 9:16 framing and zoom, and music/SFX cues. **Do not create or add
+subtitles or captions unless the user explicitly specifies in their instruction to add them.**
+When the user explicitly requests subtitles, leave `"captions": []` in the base edit plan and
+delegate subtitle creation and integration to the separate `video-subtitle-agent` (using the
+`video-subtitles` skill) after rendering.
 Clips must remain strictly in original source order: within a source each start must be at or
 after the previous end; sources follow the analysis `videos` array order without returning to an
 earlier source. Choose the strongest available opening without reordering footage.
@@ -86,7 +95,7 @@ seconds relative to the final output:
       "framing": {"mode": "fit", "zoom": 1.0, "anchor_x": 0.5, "anchor_y": 0.5}
     }
   ],
-  "captions": [{"start_sec": 0.0, "end_sec": 2.0, "text": "Product name"}],
+  "captions": [],
   "audio_cues": [
     {"kind": "music", "source_path": "input/music.mp3", "start_sec": 0.0, "end_sec": 3.0, "gain_db": -12.0}
   ]
@@ -97,9 +106,8 @@ For `framing.mode`, use `fit` or `crop`; use normalized 0-1 coordinates for the 
 zoom or crop must not hide an important product part or action. The example music path is only
 illustrative: include music or SFX cues only when the required audio assets are supplied or the
 user authorizes their acquisition. Record their local paths, placement, and levels in `audio_cues`.
-Do not invent product claims in captions. Save the plan under `temp/` and give it, the notes, and
-any targeted-inspection evidence to the reviewer. Resolve review failures and obtain a passing
-planning review before rendering. Never silently omit a planned caption, framing adjustment, or
+Save the plan under `temp/` and, unless the user explicitly requested no review, give it, the notes, and
+any targeted-inspection evidence to `video-review-agent` and resolve review failures before rendering. Never silently omit a planned framing adjustment or
 audio cue; if it cannot be rendered, report the issue and ask for direction.
 
 ## 3. Render and record
@@ -110,7 +118,8 @@ Use FFmpeg's automatic rotation and preserve significant content when fitting or
 
 Create a unique working directory under `temp/` and transcode each clip in plan order. Set `START`
 to `start_sec` and `DURATION` to `end_sec - start_sec`. These are examples for `fit` at zoom 1;
-apply the plan's actual framing, zoom, captions, and audio cues when present.
+apply the plan's actual framing, zoom, and audio cues when present. (Only invoke `video-subtitle-agent`
+after rendering if the user explicitly requested subtitles in their instruction.)
 
 Source with audio:
 
@@ -134,9 +143,8 @@ ffmpeg -hide_banner -loglevel error -n -f concat -safe 1 -i "temp\work\clips.txt
 Save an unchanged copy of the reviewed plan as `selected-plan.json` in the run directory. Inspect
 the final output, record one scene per plan clip in `final-video-analysis.json` with source and
 output ranges and the observed action, and capture a screenshot at each output scene start in
-`final_video/`. Request the `video-review` final checkpoint with the notes, plan, final video,
-scene record, screenshots, and earlier findings. Resolve failures and obtain a passing review
-before reporting the video as independently reviewed. If the plan changes, repeat the planning
+`final_video/`. Unless the user explicitly requested no review, request the `video-review-agent` final checkpoint with the notes, plan, final video,
+scene record, screenshots, and earlier findings, and resolve failures before reporting the video as independently reviewed. If the plan changes, repeat the planning
 review and render to a new output path; retain or mark earlier artifacts as superseded.
 
 Report the output, notes, plan, final scene record and screenshots, duration and technical
