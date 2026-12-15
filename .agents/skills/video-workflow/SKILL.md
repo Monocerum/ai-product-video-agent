@@ -48,7 +48,15 @@ credentials, tool failures, and inaccessible footage explicitly.
    segments). Times and boundaries are approximate: sampled video can miss brief
    fails, transitions, or component movement. Do not claim frame-accurate or independently
    verified observations from these notes.
-4. Give the notes and user instruction to the separate `video-review-agent` for its analysis
+4. **Recheck & trim (`video-scene-trimming`):** Once `video_analysis.py` returns `scene-analysis.json`,
+   the main agent must recheck it using the `video-scene-trimming` skill: strip any leading or
+   trailing setup/positioning motion (lifting, rotating into frame, grip adjustments) so each kept
+   clip starts **directly on the action**, deduplicate any repeated
+   actions across the full video (no duplicate actions allowed), and for **all** kept scenes `4.0`
+   seconds or longer (`>= 4.0s`), cut the middle so only the start and end beats remain in `kept_segments`
+   when there is a distinct start and end (or trim single-state/static scenes to `< 4.0s`; keep scenes
+   already `< 4.0s` as-is), preserving the same physical component/take and a coherent join.
+5. Give the notes and user instruction to the separate `video-review-agent` for its analysis
    checkpoint (unless the user explicitly requested no review). Address its findings before planning. Do not re-watch complete source videos: if
    notes leave a material detail unclear, inspect only the relevant source window and record the
    evidence and corrected bounds. If the uncertainty cannot be resolved, report it.
@@ -150,3 +158,7 @@ review and render to a new output path; retain or mark earlier artifacts as supe
 Report the output, notes, plan, final scene record and screenshots, duration and technical
 specifications, selected strategy, review results, and any unresolved issues. Report checks that
 could not be completed; do not treat Gemini's notes as proof of unseen details.
+
+**Social media upload (opt-in only):** Never upload the finished video to TikTok automatically. Only
+if the user explicitly instructs you to upload the video, delegate to the separate `social-media-agent`
+(using the `tiktok-draft-upload` skill) to upload the reviewed output as a **DRAFT** via the TikTok API.

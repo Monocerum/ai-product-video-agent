@@ -39,6 +39,7 @@ Compare the plan with the notes, user instruction, and any targeted evidence:
   analysis `videos` order without returning to an earlier source.
 - Require the significant product views and distinct demonstrations supported by the notes,
   including complementary top and bottom views. Reject known failures, unnecessary repetitions,
+  lead-in/trailing setup (lifting, positioning, or grip adjustments before the action begins),
   incomplete actions, unsupported claims, and skipped required views.
 - Inspect only a relevant source window when notes cannot establish whether a selected action is
   clean, complete, or concerns the same physical part and take. Do not accept one lid's closing
