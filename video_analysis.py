@@ -10,6 +10,7 @@ import math
 import mimetypes
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -17,11 +18,11 @@ from typing import Literal
 import warnings
 
 from google import genai
-from google.genai import errors
+from google.genai import errors, types
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
-MODEL = "gemini-4-hydrogen"
+MODEL = "gemini-3.5-flash"
 WINDOW_SECONDS = 30.0
 VIDEO_FPS = 2.0
 CONTENT_LAYERS = ("frames",)
@@ -58,6 +59,8 @@ class SectionNotes(BaseModel):
 def validate_section(notes: SectionNotes, duration: float) -> None:
     previous_end = 0.0
     for segment in notes.segments:
+        if duration < segment.end_sec <= duration + 1.0:
+            segment.end_sec = round(duration, 6)
         if (
             not math.isfinite(segment.start_sec)
             or not math.isfinite(segment.end_sec)
@@ -70,13 +73,48 @@ def validate_section(notes: SectionNotes, duration: float) -> None:
         previous_end = segment.end_sec
 
 
-def probe(path: Path) -> dict:
+def _probe_with_ffmpeg(path: Path) -> dict:
+    import imageio_ffmpeg
+
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     result = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
-        check=True,
+        [ffmpeg_exe, "-hide_banner", "-i", str(path)],
         capture_output=True,
         text=True,
     )
+    stderr = result.stderr or ""
+    dur_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", stderr)
+    if not dur_match:
+        raise ValueError(f"Could not determine duration for: {path}")
+    hours, mins, secs = int(dur_match.group(1)), int(dur_match.group(2)), float(dur_match.group(3))
+    duration = hours * 3600 + mins * 60 + secs
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError(f"Invalid source duration: {path}")
+
+    vid_match = re.search(r"Stream #\d+:\d+.*?:\s*Video:.*?,\s*(\d+)x(\d+).*?,\s*([\d.]+)\s*fps", stderr)
+    if not vid_match:
+        raise ValueError(f"No video stream: {path}")
+    width, height = int(vid_match.group(1)), int(vid_match.group(2))
+    fps_val = vid_match.group(3)
+    return {
+        "duration_sec": duration,
+        "width": width,
+        "height": height,
+        "frame_rate": fps_val,
+        "has_audio": bool(re.search(r"Stream #\d+:\d+.*?:\s*Audio:", stderr)),
+    }
+
+
+def probe(path: Path) -> dict:
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return _probe_with_ffmpeg(path)
     info = json.loads(result.stdout)
     video = next((stream for stream in info["streams"] if stream["codec_type"] == "video"), None)
     if video is None:
@@ -117,8 +155,29 @@ def cache_key(source_hash: str, start: float, end: float) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
+def _read_env_file_key(name: str) -> str:
+    for env_path in (Path.cwd() / ".env", Path(__file__).resolve().parent / ".env"):
+        if not env_path.is_file():
+            continue
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, _, v = line.partition("=")
+            if k.strip() == name:
+                val = v.strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                    val = val[1:-1]
+                if val:
+                    return val
+    return ""
+
+
 def get_api_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if key:
+        return key
+    key = _read_env_file_key("GEMINI_API_KEY")
     if key:
         return key
     if not sys.stdin.isatty():
@@ -141,7 +200,18 @@ def get_api_key() -> str:
     return key
 
 
-def upload_video(client: genai.Client, path: Path):
+def upload_video(client: genai.Client, path: Path, cache_dir: Path | None = None, source_hash: str | None = None):
+    if cache_dir is not None and source_hash is not None:
+        upload_meta = cache_dir / f"{source_hash}.upload.json"
+        if upload_meta.is_file():
+            try:
+                saved_name = json.loads(upload_meta.read_text(encoding="utf-8")).get("name")
+                if saved_name:
+                    existing = client.files.get(name=saved_name)
+                    if existing.state and existing.state.name == "ACTIVE" and existing.uri and existing.mime_type:
+                        return existing
+            except Exception:
+                pass
     mime_type, _ = mimetypes.guess_type(path.name)
     if not mime_type or not mime_type.startswith("video/"):
         raise ValueError(f"Cannot determine video MIME type: {path}")
@@ -156,50 +226,49 @@ def upload_video(client: genai.Client, path: Path):
         uploaded = client.files.get(name=uploaded.name)
     if uploaded.state.name != "ACTIVE" or not uploaded.uri or not uploaded.mime_type:
         raise ValueError(f"Gemini could not process video: {path}")
+    if cache_dir is not None and source_hash is not None and uploaded.name:
+        (cache_dir / f"{source_hash}.upload.json").write_text(
+            json.dumps({"name": uploaded.name}), encoding="utf-8"
+        )
     return uploaded
 
 
 def generate_section(client: genai.Client, uploaded, start: float, end: float) -> SectionNotes:
-    response = client.interactions.create(
+    response = client.models.generate_content(
         model=MODEL,
-        system_instruction=PROMPT,
-        store=False,
-        input=[
-            {
-                "type": "video",
-                "uri": uploaded.uri,
-                "mime_type": uploaded.mime_type,
-                "processing": {
-                    "type": "static",
-                    "start_offset": f"{start}s",
-                    "end_offset": f"{end}s",
-                    "fps": VIDEO_FPS,
-                    "content_layers": list(CONTENT_LAYERS),
-                },
-            },
-            {
-                "type": "text",
-                "text": f"Describe this {end - start:.3f}-second section as JSON.",
-            },
+        contents=[
+            types.Content(
+                parts=[
+                    types.Part(
+                        file_data=types.FileData(file_uri=uploaded.uri, mime_type=uploaded.mime_type),
+                        video_metadata=types.VideoMetadata(
+                            start_offset=f"{start}s",
+                            end_offset=f"{end}s",
+                            fps=VIDEO_FPS,
+                        ),
+                    ),
+                    types.Part.from_text(text=f"Describe this {end - start:.3f}-second section as JSON."),
+                ]
+            )
         ],
-        response_format={
-            "type": "text",
-            "mime_type": "application/json",
-            "schema": SectionNotes.model_json_schema(),
-        },
-        generation_config={"max_output_tokens": MAX_OUTPUT_TOKENS, "thinking_level": THINKING_LEVEL},
+        config=types.GenerateContentConfig(
+            system_instruction=PROMPT,
+            response_mime_type="application/json",
+            response_json_schema=SectionNotes.model_json_schema(),
+            max_output_tokens=MAX_OUTPUT_TOKENS,
+            thinking_config=types.ThinkingConfig(thinking_level=THINKING_LEVEL),
+        ),
     )
-    if response.status != "completed":
-        raise ValueError(f"Gemini analysis did not complete (status: {response.status}).")
-    if not response.output_text:
+    if not response.text:
         raise ValueError("Gemini returned no structured analysis.")
-    notes = SectionNotes.model_validate_json(response.output_text)
+    notes = SectionNotes.model_validate_json(response.text)
     validate_section(notes, end - start)
-    if response.usage:
+    if response.usage_metadata:
         print(
-            f"Gemini input tokens: {response.usage.total_input_tokens}; "
-            f"cached tokens: {response.usage.total_cached_tokens}",
+            f"Gemini input tokens: {response.usage_metadata.prompt_token_count}; "
+            f"cached tokens: {response.usage_metadata.cached_content_token_count}",
             file=sys.stderr,
+            flush=True,
         )
     return notes
 
@@ -228,10 +297,30 @@ def analyze_sources(paths: list[Path], cache_dir: Path) -> dict:
                 print(f"Reused local notes for video {index}, {start:.2f}-{end:.2f}s.", file=sys.stderr)
             else:
                 if client is None:
-                    client = genai.Client(api_key=get_api_key())
+                    client = genai.Client(
+                        api_key=get_api_key(),
+                        http_options=types.HttpOptions(timeout=180_000),
+                    )
                 if uploaded is None:
-                    uploaded = upload_video(client, path)
-                notes = generate_section(client, uploaded, start, end)
+                    print(f"Uploading/checking video {index} ({path.name}) on Gemini...", file=sys.stderr, flush=True)
+                    uploaded = upload_video(client, path, cache_dir=cache_dir, source_hash=digest)
+                    print(f"Video {index} is ACTIVE on Gemini.", file=sys.stderr, flush=True)
+                print(f"Analyzing video {index}, {start:.2f}-{end:.2f}s...", file=sys.stderr, flush=True)
+                last_exc: Exception | None = None
+                for attempt in range(1, 4):
+                    try:
+                        notes = generate_section(client, uploaded, start, end)
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        if attempt == 3:
+                            raise
+                        print(
+                            f"Attempt {attempt} failed for {start:.2f}-{end:.2f}s ({type(exc).__name__}: {exc}); retrying...",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        time.sleep(3 * attempt)
                 with cache_path.open("x", encoding="utf-8") as cache_file:
                     cache_file.write(notes.model_dump_json())
             for segment in notes.segments:
