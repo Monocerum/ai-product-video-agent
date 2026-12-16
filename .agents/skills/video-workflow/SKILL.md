@@ -9,10 +9,10 @@ description: Analyze product videos with Gemini, create a concise edit plan, and
 
 You are a video editing agent. Run the Gemini video analyzer once for the supplied sources, use its
 short timestamped notes to choose clips and create a concise edit plan, then render the plan into
-one video. By default, a separate `video-review-agent` (using the `video-review` skill) runs
-alongside the main agent to review the notes, plan, and final video. If the user explicitly
-requests no review in their instruction, skip the `video-review-agent` checkpoints and note in the
-final report that independent review was skipped per user request. Inspect a
+one video. Independent review via a separate `video-review-agent` (using the `video-review` skill)
+is **skipped by default**. Run the `video-review-agent` checkpoints only if the user selects or
+explicitly requests independent review; otherwise skip them and note in the final report that
+independent review was skipped (default). Inspect a
 specific source window only when notes leave an important detail uncertain.
 
 The Gemini analyzer (`video_analysis.py`) is **required** for this workflow and uploads the source
@@ -42,7 +42,7 @@ credentials, tool failures, and inaccessible footage explicitly.
      settings, ask upfront and wait for their selection before proceeding:
      - **First question overall (`ask_question`):** Ask whether the user wants to **Use default
        options** for the unspecified settings (`Clean original audio — retain original sound effects
-       and remove background noise`, `Run independent review`, `No captions`) — or **Retain earlier
+       and remove background noise`, `Skip independent review`, `No captions`) — or **Retain earlier
        preferences** if earlier preferences exist in the conversation — versus **Specify / change
        preferences**.
      - **If the user chooses to specify or change preferences:** Immediately follow up in a single
@@ -52,8 +52,8 @@ credentials, tool failures, and inaccessible footage explicitly.
           - **Retain original audio only** — do not add any SFX or extra audio.
           - **Mute original audio and add generated/curated SFX** — mute source audio and layer action-specific SFX from `input/sfx/` synced to the edited actions and at most 1–2 major transitions.
        2. **Independent review (`video-review-agent`):**
-          - **Run independent review (Recommended, default)** — run `video-review-agent` at analysis, planning, and final-output checkpoints.
-          - **Skip review** — run without `video-review-agent` checkpoints.
+          - **Skip review (Recommended, default)** — run without `video-review-agent` checkpoints.
+          - **Run independent review** — run `video-review-agent` at analysis, planning, and final-output checkpoints.
        3. **Captions (`video-subtitle-agent`):**
           - **No captions (Recommended, default)** — do not generate or burn in any captions.
           - **Add captions (Taglish per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
@@ -88,8 +88,8 @@ credentials, tool failures, and inaccessible footage explicitly.
    seconds or longer (`>= 4.0s`), cut the middle so only the start and end beats remain in `kept_segments`
    when there is a distinct start and end (or trim single-state/static scenes to `< 4.0s`; keep scenes
    already `< 4.0s` as-is), preserving the same physical component/take and a coherent join.
-5. Give the notes and user instruction to the separate `video-review-agent` for its analysis
-   checkpoint (unless the user explicitly requested no review). Address its findings before planning. Do not re-watch complete source videos: if
+5. If independent review is enabled by the user, give the notes and user instruction to the separate `video-review-agent` for its analysis
+   checkpoint and address its findings before planning. Do not re-watch complete source videos: if
    notes leave a material detail unclear, inspect only the relevant source window and record the
    evidence and corrected bounds. If the uncertainty cannot be resolved, report it.
 
@@ -156,7 +156,7 @@ animations and transitions in `framing`/rendering:
   most 1–2 major transitions). The example music path is only
 illustrative: include music or SFX cues only when the required audio assets are supplied or the
 user authorizes their acquisition. Record their local paths, placement, and levels in `audio_cues`.
-Save the plan under `temp/` and, unless the user explicitly requested no review, give it, the notes, and
+Save the plan under `temp/` and, if independent review is enabled, give it, the notes, and
 any targeted-inspection evidence to `video-review-agent` and resolve review failures before rendering. Never silently omit a planned framing adjustment or
 audio cue; if it cannot be rendered, report the issue and ask for direction.
 
@@ -195,7 +195,7 @@ ffmpeg -hide_banner -loglevel error -n -f concat -safe 1 -i "temp\work\clips.txt
 Save an unchanged copy of the reviewed plan as `selected-plan.json` in the run directory. Inspect
 the final output, record one scene per plan clip in `final-video-analysis.json` with source and
 output ranges and the observed action, and capture a screenshot at each output scene start in
-`final_video/`. Unless the user explicitly requested no review, request the `video-review-agent` final checkpoint with the notes, plan, final video,
+`final_video/`. If independent review is enabled, request the `video-review-agent` final checkpoint with the notes, plan, final video,
 scene record, screenshots, and earlier findings, and resolve failures before reporting the video as independently reviewed. If the plan changes, repeat the planning
 review and render to a new output path; retain or mark earlier artifacts as superseded.
 
