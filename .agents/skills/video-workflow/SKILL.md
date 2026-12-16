@@ -30,6 +30,19 @@ credentials, tool failures, and inaccessible footage explicitly.
    vertical product highlight that includes the significant product views and demonstrations
    supported by the footage. For multiple videos, use the supplied source order; if it is unclear,
    ask the user.
+   - **Edit preferences prompt:** Unless the user's instruction already specifies these options, ask
+     the user upfront (in a single `ask_question` call) for any unspecified preferences before
+     planning/rendering:
+     1. **Audio mode:**
+        - **Retain original audio only** (do not add any SFX or extra audio).
+        - **Clean original audio** (retain natural product sound effects and remove background noise via FFmpeg filtering, e.g., `highpass=f=120,afftdn=nf=-25`).
+        - **Mute original audio and add generated/curated SFX** (mute source audio and layer action-specific SFX from `input/sfx/` synced to the edited actions and at most 1–2 major transitions).
+     2. **Independent review (`video-review-agent`):**
+        - **Run independent review (Recommended, default)** — run `video-review-agent` at analysis, planning, and final-output checkpoints.
+        - **Skip review** — run without `video-review-agent` checkpoints.
+     3. **Captions (`video-subtitle-agent`):**
+        - **No captions (Recommended, default)** — do not generate or burn in any captions.
+        - **Add captions** — delegate to `video-subtitle-agent` after rendering.
 2. Create a unique `output/scene_screenshots/<run-id>/` directory and run the analyzer from the
    repository root, substituting the source paths in order:
 
@@ -111,7 +124,17 @@ seconds relative to the final output:
 ```
 
 For `framing.mode`, use `fit` or `crop`; use normalized 0-1 coordinates for the framing anchor. A
-zoom or crop must not hide an important product part or action. The example music path is only
+zoom or crop must not hide an important product part or action. You may also apply subtle
+animations and transitions in `framing`/rendering:
+- **Subtle zoom-in / zoom-out:** Use a gentle `1.0 → 1.10` zoom-in or `1.10 → 1.0` zoom-out (10% of the
+  actual frame) on static or display shots (such as the intro or closing hero shot), keeping the product centered.
+- **Subtle transitions:** Use short `0.15s–0.25s` `xfade` transitions (`fade`, `dissolve`, or
+  `smoothleft`) with `acrossfade` **only between scenes with distinct actions or different camera
+  angles**, plus optional short (`0.25s`) intro/outro fades. **Never** place a transition between
+  the split start and end parts of the same action—join split start/end beats with a clean hard cut.
+- **Subtle SFX:** When adding sound effects (`audio_cues`), match distinct action-specific sounds to
+  key product actions and do **not** overuse transition "whoosh" sounds (reserve whooshes for at
+  most 1–2 major transitions). The example music path is only
 illustrative: include music or SFX cues only when the required audio assets are supplied or the
 user authorizes their acquisition. Record their local paths, placement, and levels in `audio_cues`.
 Save the plan under `temp/` and, unless the user explicitly requested no review, give it, the notes, and
@@ -126,8 +149,10 @@ Use FFmpeg's automatic rotation and preserve significant content when fitting or
 
 Create a unique working directory under `temp/` and transcode each clip in plan order. Set `START`
 to `start_sec` and `DURATION` to `end_sec - start_sec`. These are examples for `fit` at zoom 1;
-apply the plan's actual framing, zoom, and audio cues when present. (Only invoke `video-subtitle-agent`
-after rendering if the user explicitly requested subtitles in their instruction.)
+apply the plan's actual framing, zoom, subtle zoom-in/zoom-out (`crop`/`scale` expression), `xfade`/`acrossfade`
+transitions, and the user's chosen audio mode (original audio, denoised original audio with
+`highpass=f=120,afftdn=nf=-25`, or muted original with `audio_cues` SFX layered via `adelay`/`amix`).
+(Only invoke `video-subtitle-agent` after rendering if the user explicitly requested captions in their instruction.)
 
 Source with audio:
 

@@ -54,9 +54,10 @@ cannot establish the answer. Do not approve a plan that depends on invented or u
 ## Final-output checkpoint
 
 Inspect the final video, including each cut and its surrounding frames, and listen when possible.
-Compare its order, visible actions, framing, captions, and audio cues with the plan. Fail for
+Compare its order, visible actions, framing, transitions, captions, and audio cues with the plan. Fail for
 missing or unexpected content, failures, cut-off actions, wrong part identity, missing important
-views, unexpected subtitles/captions (when not requested by the user), incorrect requested captions,
+views, transitions/dissolves placed between the split start and end parts of the same action (which
+must use a hard cut), unexpected subtitles/captions (when not requested by the user), incorrect requested captions,
 unrendered cues, or changed source order. Probe the output and compare
 its container, dimensions, frame rate, codecs, audio, and duration with the requested
 specifications and plan, allowing normal frame and audio-packet rounding.
