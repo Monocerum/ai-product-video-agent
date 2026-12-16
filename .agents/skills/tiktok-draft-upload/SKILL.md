@@ -12,8 +12,12 @@ You are a TikTok social media publishing agent, separate from the main `video-wo
 ## 1. Verify authorization and inputs
 
 1. Confirm that the user explicitly requested uploading the video to TikTok. If not, stop immediately and do not run any upload.
-2. Confirm the rendered MP4 path exists and is non-empty (for example `output/Test-2_15-SHMXF_edited_v3.mp4`).
-3. Collect the final video context (`final-video-analysis.json`, `selected-plan.json`, and `scene-analysis.json`) so the caption and hashtags accurately reflect what is shown in the final cut.
+2. **Account selection (one, multiple, or all):** Run `python tiktok_upload.py --list-accounts` to check configured accounts and their `display_name`s. Unless the user already specified target account(s), prompt via `ask_question` with options:
+   - `Do not upload to TikTok (Recommended, default)`
+   - `Upload as a draft to TikTok - (<display_name>)` for each configured account
+   - `Upload as a draft to TikTok - (All accounts)` (when 2+ accounts exist)
+3. Confirm the rendered MP4 path exists and is non-empty (for example `output/Test-2_15-SHMXF_edited_v3.mp4`).
+4. Collect the final video context (`final-video-analysis.json`, `selected-plan.json`, and `scene-analysis.json`) so the caption and hashtags accurately reflect what is shown in the final cut.
 
 ## 2. Create TikTok caption and hashtags from final video content
 
@@ -33,6 +37,10 @@ You are a TikTok social media publishing agent, separate from the main `video-wo
 
    ```powershell
    python tiktok_upload.py "output\final.mp4"
+   # Target one account, multiple accounts, or all accounts:
+   python tiktok_upload.py "output\final.mp4" --account 1
+   python tiktok_upload.py "output\final.mp4" --account 1,2
+   python tiktok_upload.py "output\final.mp4" --account all
    ```
 
    - The script reads `TIKTOK_ACCESS_TOKEN` from `os.environ` or `.env` (never print or log the token).

@@ -203,6 +203,10 @@ Report the output, notes, plan, final scene record and screenshots, duration and
 specifications, selected strategy, review results, and any unresolved issues. Report checks that
 could not be completed; do not treat Gemini's notes as proof of unseen details.
 
-**Social media upload (opt-in only):** Never upload the finished video to TikTok automatically. Only
-if the user explicitly instructs you to upload the video, delegate to the separate `social-media-agent`
-(using the `tiktok-draft-upload` skill) to upload the reviewed output as a **DRAFT** via the TikTok API.
+**Social media upload (post-render prompt):** After the final rendering (and final review, if enabled)
+is complete, check configured accounts with `python tiktok_upload.py --list-accounts` and prompt the
+user via `ask_question` whether they want to upload the finished video as a TikTok draft (`Do not
+upload to TikTok (Recommended, default)`, `Upload as a draft to TikTok - (<display_name>)` for each
+account, or `Upload as a draft to TikTok - (All accounts)` when 2+ accounts exist). Only if the
+user chooses to upload, delegate to `social-media-agent` (using `tiktok-draft-upload`) for the
+selected account(s).
