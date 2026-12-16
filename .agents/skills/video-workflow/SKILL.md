@@ -56,7 +56,12 @@ credentials, tool failures, and inaccessible footage explicitly.
           - **Skip review** — run without `video-review-agent` checkpoints.
        3. **Captions (`video-subtitle-agent`):**
           - **No captions (Recommended, default)** — do not generate or burn in any captions.
-          - **Add captions** — delegate to `video-subtitle-agent` after rendering.
+          - **Add captions (Taglish per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
+          - **Add captions (English per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
+          - **Add captions (Filipino per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
+          *(If the user requested captions in their instruction without specifying a language, still ask
+          via `ask_question` whether they want **Taglish (Recommended, default)**, **English**, or
+          **Filipino** before generating captions.)*
 2. Create a unique `output/scene_screenshots/<run-id>/` directory and run the analyzer from the
    repository root, substituting the source paths in order:
 
