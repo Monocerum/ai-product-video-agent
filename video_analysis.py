@@ -30,6 +30,7 @@ CONTENT_LAYERS = ("frames",)
 MAX_OUTPUT_TOKENS = 4096
 THINKING_LEVEL = "minimal"
 POLL_TIMEOUT_SECONDS = 300
+MAX_PROCESS_SECONDS = 600
 BATCH_POLL_TIMEOUT_SECONDS = 3600
 PROMPT = (
     "Analyze the video section as concise editing evidence. Describe visible actions, "
@@ -442,6 +443,7 @@ def analyze_sources(
     use_batch: bool = False,
 ) -> dict:
     cache_dir.mkdir(parents=True, exist_ok=True)
+    process_deadline = time.monotonic() + MAX_PROCESS_SECONDS
     client = None
     videos = []
     for index, path in enumerate(paths, 1):
@@ -471,6 +473,8 @@ def analyze_sources(
 
         segments = []
         for start, end, cache_path in windows:
+            if time.monotonic() >= process_deadline:
+                raise TimeoutError("Process exceeded 10-minute (600s) limit; terminating run.")
             if (start, end) in batch_results:
                 notes = batch_results[(start, end)]
             elif cache_path.exists():

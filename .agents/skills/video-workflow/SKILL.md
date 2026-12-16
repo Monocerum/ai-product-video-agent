@@ -15,9 +15,12 @@ requests no review in their instruction, skip the `video-review-agent` checkpoin
 final report that independent review was skipped per user request. Inspect a
 specific source window only when notes leave an important detail uncertain.
 
-The Gemini analyzer uploads the source footage to Google's Gemini API. Tell the user this before
-running it and obtain permission if they have not already requested or authorized that upload.
-Never ask the user to paste an API key in chat or put it in files, commands, logs, or messages.
+The Gemini analyzer (`video_analysis.py`) is **required** for this workflow and uploads the source
+footage to Google's Gemini API automatically—proceed directly with running it without prompting
+for Gemini API authorization. Never ask the user to paste an API key in chat or put it in files, commands, logs, or messages.
+**10-minute timeout:** If any process or command (analysis, rendering, or upload) runs for longer
+than **10 minutes (600 seconds)**, terminate the process and abort the run immediately, reporting
+where it timed out.
 If `GEMINI_API_KEY` is unavailable and Gemini must be called, the analyzer prompts for the key
 with hidden input in an interactive terminal. If the agent cannot provide an interactive terminal,
 ask the user to run the analyzer directly in their own terminal or set `GEMINI_API_KEY` in the
@@ -30,19 +33,30 @@ credentials, tool failures, and inaccessible footage explicitly.
    vertical product highlight that includes the significant product views and demonstrations
    supported by the footage. For multiple videos, use the supplied source order; if it is unclear,
    ask the user.
-   - **Edit preferences prompt:** Unless the user's instruction already specifies these options, ask
-     the user upfront (in a single `ask_question` call) for any unspecified preferences before
-     planning/rendering:
-     1. **Audio mode:**
-        - **Retain original audio only** (do not add any SFX or extra audio).
-        - **Clean original audio** (retain natural product sound effects and remove background noise via FFmpeg filtering, e.g., `highpass=f=120,afftdn=nf=-25`).
-        - **Mute original audio and add generated/curated SFX** (mute source audio and layer action-specific SFX from `input/sfx/` synced to the edited actions and at most 1–2 major transitions).
-     2. **Independent review (`video-review-agent`):**
-        - **Run independent review (Recommended, default)** — run `video-review-agent` at analysis, planning, and final-output checkpoints.
-        - **Skip review** — run without `video-review-agent` checkpoints.
-     3. **Captions (`video-subtitle-agent`):**
-        - **No captions (Recommended, default)** — do not generate or burn in any captions.
-        - **Add captions** — delegate to `video-subtitle-agent` after rendering.
+   - **Edit preferences prompt (every edit request):** On **every** video edit request—including
+     when the user asks to re-edit the **same source video** they previously sent—check which
+     specifications the user already stated in their instruction. **Never re-prompt for any
+     specification already specified in the instruction** (e.g., if they already requested
+     "Taglish captions", "skip review", or "mute audio and add SFX", apply those directly; if all
+     optional settings are already specified, skip prompting altogether). For any **unspecified**
+     settings, ask upfront and wait for their selection before proceeding:
+     - **First question overall (`ask_question`):** Ask whether the user wants to **Use default
+       options** for the unspecified settings (`Clean original audio — retain original sound effects
+       and remove background noise`, `Run independent review`, `No captions`) — or **Retain earlier
+       preferences** if earlier preferences exist in the conversation — versus **Specify / change
+       preferences**.
+     - **If the user chooses to specify or change preferences:** Immediately follow up in a single
+       `ask_question` call asking **only** for the settings not already specified in their instruction:
+       1. **Audio mode:**
+          - **Clean original audio (Recommended, default)** — retain natural product sound effects and remove background noise via FFmpeg filtering (e.g., `highpass=f=120,afftdn=nf=-25`).
+          - **Retain original audio only** — do not add any SFX or extra audio.
+          - **Mute original audio and add generated/curated SFX** — mute source audio and layer action-specific SFX from `input/sfx/` synced to the edited actions and at most 1–2 major transitions.
+       2. **Independent review (`video-review-agent`):**
+          - **Run independent review (Recommended, default)** — run `video-review-agent` at analysis, planning, and final-output checkpoints.
+          - **Skip review** — run without `video-review-agent` checkpoints.
+       3. **Captions (`video-subtitle-agent`):**
+          - **No captions (Recommended, default)** — do not generate or burn in any captions.
+          - **Add captions** — delegate to `video-subtitle-agent` after rendering.
 2. Create a unique `output/scene_screenshots/<run-id>/` directory and run the analyzer from the
    repository root, substituting the source paths in order:
 
