@@ -18,8 +18,8 @@ specific source window only when notes leave an important detail uncertain.
 The Gemini analyzer (`video_analysis.py`) is **required** for this workflow and uploads the source
 footage to Google's Gemini API automatically—proceed directly with running it without prompting
 for Gemini API authorization. Never ask the user to paste an API key in chat or put it in files, commands, logs, or messages.
-**10-minute timeout:** If any process or command (analysis, rendering, or upload) runs for longer
-than **10 minutes (600 seconds)**, terminate the process and abort the run immediately, reporting
+**15-minute timeout:** If any process or command (analysis, rendering, or upload) runs for longer
+than **15 minutes (900 seconds)**, terminate the process and abort the run immediately, reporting
 where it timed out.
 If `GEMINI_API_KEY` is unavailable and Gemini must be called, the analyzer prompts for the key
 with hidden input in an interactive terminal. If the agent cannot provide an interactive terminal,
@@ -76,18 +76,22 @@ credentials, tool failures, and inaccessible footage explicitly.
 3. Use `scene-analysis.json` as the source of timestamped evidence. Each video has `video_id`,
    `source_path`, `duration_sec`, ordered `segments` (with `start_sec`, `end_sec`, `action`,
    `shot_type`, `usability`, `keep`, `discard_reason`), and `kept_segments` (pre-filtered by
-   Gemini to exclude `blocked`, `fail`, `dead_air`, `setup`, and within-window `repetitive`
+   Can to exclude `blocked`, `fail`, `dead_air`, `setup`, and within-window `repetitive`
    segments). Times and boundaries are approximate: sampled video can miss brief
    fails, transitions, or component movement. Do not claim frame-accurate or independently
    verified observations from these notes.
 4. **Recheck & trim (`video-scene-trimming`):** Once `video_analysis.py` returns `scene-analysis.json`,
-   the main agent must recheck it using the `video-scene-trimming` skill: strip any leading or
-   trailing setup/positioning motion (lifting, rotating into frame, grip adjustments) so each kept
-   clip starts **directly on the action**, deduplicate any repeated
-   actions across the full video (no duplicate actions allowed), and for **all** kept scenes `4.0`
-   seconds or longer (`>= 4.0s`), cut the middle so only the start and end beats remain in `kept_segments`
-   when there is a distinct start and end (or trim single-state/static scenes to `< 4.0s`; keep scenes
-   already `< 4.0s` as-is), preserving the same physical component/take and a coherent join.
+   the main agent must recheck it using the `video-scene-trimming` skill: strip any leading, trailing,
+   or in-between positioning motion (hands moving, lifting, rotating, or flipping the product into frame
+   between views) so each kept clip cuts **directly to the settled view or action** (e.g., straight to
+   the bottom view, then straight to the top view), drop unnecessary filler or minor angle shifts,
+   deduplicate any repeated actions across the full video (no duplicate actions allowed), ensure **every clip is `>= 1.0s`
+   visible (never a sub-second glimpse)**, target **`~1.5s` (`1.2–2.2s`) on average and `<= 3.0s` by
+   default** (allowing `> 3.0s` only when genuinely necessary and good for the viewer), and for **all**
+   kept scenes `>= 3.0s` where the extra length is not needed, cut the middle so only the start and
+   end beats (`1.2–1.6s` each) remain in `kept_segments`
+   when there is a distinct start and end (or trim single-state/static scenes to `1.0–2.5s`),
+   preserving the same physical component/take and a coherent join.
 5. If independent review is enabled by the user, give the notes and user instruction to the separate `video-review-agent` for its analysis
    checkpoint and address its findings before planning. Do not re-watch complete source videos: if
    notes leave a material detail unclear, inspect only the relevant source window and record the
@@ -113,8 +117,13 @@ may be missed by sampling, so inspect the affected window when the notes do not 
 the selected action is clean and complete. Do not invent missing details or include a known fail.
 If there is no clean complete take, report the limitation and request user direction.
 
-Prefer clips around 2-5 seconds, but preserve important views and complete actions over a duration
-target. A long action can be shortened by removing its middle only if its beginning and ending
+Keep **every clip at least `1.0s` visible** (use `>= 1.3–1.5s` raw duration when `0.15s` `xfade`
+transitions overlap it), and **do not force clips to `1.0s` if `1.0s` is too short** to clearly show
+what is happening. Target **`~1.5–2.5s` on average and `<= 3.0s` by default**, going over `3.0s`
+whenever necessary for clarity or keeping viewer interest. Keep only high-value, distinct product
+features, views, and demonstrations—omit unnecessary filler, minor angle shifts, and transitional
+repositioning between views.
+A long action can be shortened by removing its middle only if its beginning and ending
 remain in source order and the join is visually coherent. Use actual timestamps from the notes or
 targeted inspection. Never assume a sample boundary is an exact cut.
 

@@ -30,18 +30,40 @@ CONTENT_LAYERS = ("frames",)
 MAX_OUTPUT_TOKENS = 4096
 THINKING_LEVEL = "minimal"
 POLL_TIMEOUT_SECONDS = 300
-MAX_PROCESS_SECONDS = 600
+MAX_PROCESS_SECONDS = 900
 BATCH_POLL_TIMEOUT_SECONDS = 3600
 PROMPT = (
+    "Imagine yourself as a viewer scrolling through short-form TikTok/Reels product videos. "
     "Analyze the video section as concise editing evidence. Describe visible actions, "
     "distinct product parts and views, framing, repetitions, accidental movements, blocked "
     "product views, and failed takes. Mark uncertain footage uncertain, never invent detail. "
     "Return short segments in chronological order. start_sec and end_sec must be seconds "
-    "relative to the beginning of the supplied section, not the original video. Use the full "
-    "section and set keep=false with discard_reason for any segment where the product is "
-    "blocked, a demo fails or wobbles/drops, nothing is happening (dead air), or it is "
-    "setup or repetition (mark usability skippable or repetitive accordingly). Set keep=true "
-    "and discard_reason='none' only for clean, usable product demonstrations or views. "
+    "relative to the beginning of the supplied section, not the original video. "
+    "Decide how long each kept scene should be so it clearly shows what is happening—never less than "
+    "1.0 second (no sub-second glimpses), typically around 1.5 to 3.0 seconds. Do not force a scene "
+    "to 1 second if 1 second is too short; give it enough time (even over 3 seconds if necessary) "
+    "when you judge that extra length is genuinely good for the viewer. "
+    "Think like a viewer and question yourself on every scene: is this scene too fast to clearly "
+    "see what is happening, or too slow to keep the viewer's interest? End each scene only once "
+    "the action has been clearly shown and makes sense. "
+    "Include only high-value, distinct product features, views, or demonstrations that show something "
+    "meaningfully different; set keep=false for unnecessary filler, minor angle shifts, or duplicates. "
+    "Exclude all lead-in, trailing, or transitional hand motion—such as moving, lifting, rotating, "
+    "or flipping the product into frame between views—by marking it keep=false (discard_reason='setup') "
+    "so edits cut directly to each clear reveal (for example, cutting straight to the bottom view "
+    "and then straight to the top view without showing the hand repositioning it in between). "
+    "The main product must actually be present and properly framed throughout every kept segment: "
+    "never keep frames where the product is absent (e.g., an empty desk or coaster) or still being "
+    "brought/lowered into frame, and for placement/hero shots, start only once the product is already "
+    "settled properly in place and cleanly framed. "
+    "Use the full section and set keep=false with discard_reason for any segment where the product is "
+    "blocked, a demo fails, wobbles awkwardly, fumbles, or stops halfway without completing cleanly "
+    "(such as a lid/latch/spout not snapping open or shut, or a handle/base demo not clearly showing "
+    "the intended action—set discard_reason='fail'), nothing is happening or the hand merely pauses "
+    "holding a part still mid-action (set discard_reason='dead_air' even for 1-2s mid-action pauses "
+    "between opening and closing), or it is setup or repetition (mark usability skippable or "
+    "repetitive accordingly). Set keep=true and discard_reason='none' only for clean, complete, "
+    "active product demonstrations or views. "
     "A segment boundary at the section edge does not imply the action is complete."
 )
 
