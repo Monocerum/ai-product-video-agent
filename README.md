@@ -71,11 +71,12 @@ Skip this section if you only want local video editing/rendering. To upload draf
    - You can place video files directly in `input/` (e.g., `input\product.mp4`) **or upload/attach your input video(s) directly in the Antigravity chat** (or share a link).
    - When multiple videos are uploaded at once, they are placed together in a batch subfolder inside `input/` (e.g., `input\batch_001\`), analyzed individually (for token/cache efficiency), and always combined into one final highlight video.
 2. **Ask the agent to edit your video:**
-   - All optional preferences are asked upfront at the start:
+   - Editing preferences are asked upfront at the start:
      - **Audio mode:** Clean original audio (`Recommended, default`), Retain original audio only, or Mute original audio + add SFX
      - **Independent review:** Skip review (`Recommended, default`) or Run independent review
      - **Captions:** No captions (`Recommended, default`) or per-word `.srt` captions (`Taglish`, `English`, or `Filipino`)
-     - **TikTok draft upload:** Do not upload (`Recommended, default`) or upload as draft to configured account(s)
+     - **Workflow permissions:** Always allow all workflow permissions (`Recommended, default`) or Allow permissions individually as work progresses
+   - **Post-render review & TikTok upload:** Once the finished video is rendered, the agent prompts you to review the video first, and then asks after your review whether you want to upload it as a TikTok draft (`Do not upload` default, or target account(s)).
 3. **Standalone CLI commands:**
    - Analyze footage:
      ```powershell

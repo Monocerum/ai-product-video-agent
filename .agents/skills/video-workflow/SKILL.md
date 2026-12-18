@@ -44,15 +44,15 @@ credentials, tool failures, and inaccessible footage explicitly.
      request—including when the user asks to re-edit the **same source video** they previously
      sent—check which specifications the user already stated in their instruction. **Never
      re-prompt for any specification already specified in the instruction** (e.g., if they already
-     requested "Taglish captions", "skip review", "mute audio and add SFX", or "upload to
-     monocerum", apply those directly; if all optional settings are already specified, skip
-     prompting altogether). Run `python tiktok_upload.py --list-accounts` first if needed so all
-     account choices are ready, then ask **everything upfront** before starting analysis:
+     requested "Taglish captions", "skip review", or "mute audio and add SFX", apply those directly;
+     if all optional settings are already specified, skip prompting altogether). Ask **upfront**
+     before starting analysis (note: TikTok draft upload is prompted **at the end** after you have
+     reviewed the finished video):
      - **First question overall (`ask_question`):** Ask whether the user wants to **Use default
        options** for the unspecified settings (`Clean original audio — retain original sound effects
-       and remove background noise`, `Skip independent review`, `No captions`, `Do not upload to
-       TikTok`, `Always allow all workflow permissions`) — or **Retain earlier preferences** if earlier
-       preferences exist in the conversation — versus **Specify / change preferences**.
+       and remove background noise`, `Skip independent review`, `No captions`, `Always allow all
+       workflow permissions`) — or **Retain earlier preferences** if earlier preferences exist in
+       the conversation — versus **Specify / change preferences**.
      - **If the user chooses to specify or change preferences:** Immediately follow up in a single
        `ask_question` call asking **only** for the settings not already specified in their instruction:
        1. **Audio mode:**
@@ -70,11 +70,7 @@ credentials, tool failures, and inaccessible footage explicitly.
           *(If the user requested captions in their instruction without specifying a language, still include
           that language choice here — **Taglish (Recommended, default)**, **English**, or **Filipino** —
           upfront.)*
-       4. **TikTok draft upload (`tiktok-draft-upload`):**
-          - **Do not upload to TikTok (Recommended, default)** — skip uploading after render.
-          - **Upload as a draft to TikTok - (`<display_name>`)** — one option per configured account from `--list-accounts`.
-          - **Upload as a draft to TikTok - (All accounts)** — included when 2+ accounts exist.
-       5. **Workflow permissions:**
+       4. **Workflow permissions:**
           - **Always allow all workflow permissions (Recommended, default)** — proceed through all workflow steps automatically without asking mid-workflow confirmation prompts (e.g., audio/SFX generation, overwriting/reusing artifacts, or proceeding between stages). When running unsandboxed network commands (`python video_analysis.py ...`, `python tiktok_upload.py ...`), keep each command standalone and unchained so the user's IDE **Always allow** choice applies cleanly to future runs.
           - **Allow permissions individually as work progresses** — pause and prompt for confirmation before optional/modifying steps during the workflow (such as acquiring/generating audio assets, overwriting files, or proceeding with upload).
 2. Create a unique `output/scene_screenshots/<run-id>/` directory and run the analyzer from the
@@ -229,8 +225,15 @@ Report the output, notes, plan, final scene record and screenshots, duration and
 specifications, selected strategy, review results, and any unresolved issues. Report checks that
 could not be completed; do not treat Gemini's notes as proof of unseen details.
 
-**Social media upload (selected upfront):** If the user chose a TikTok draft upload option in the
-initial preferences prompt (or explicitly requested it in their instruction), once final rendering
-(and captions / final review, if enabled) is complete, prepare the caption and hashtags using
-`tiktok-draft-upload` and run `python tiktok_upload.py "<final_video>" --account <selection>` for
-the selected account(s) without prompting again.
+**User review & social media upload (post-render two-step prompt):** Once final rendering (and
+captions / final review, if enabled) is complete and the output video is ready:
+1. Present the finished video path and summary, and prompt the user via `ask_question` to **review
+   the rendered video** before deciding on TikTok upload (e.g., `I've reviewed the video — ready for
+   TikTok upload options` vs `Done — no upload / I'd like edits`).
+2. **After** the user confirms they have reviewed the video and wants to proceed to upload options,
+   run `python tiktok_upload.py --list-accounts` and prompt via `ask_question` whether to upload the
+   finished video as a TikTok draft (`Do not upload to TikTok (Recommended, default)`, `Upload as a
+   draft to TikTok - (<display_name>)` for each account, or `Upload as a draft to TikTok - (All
+   accounts)` when 2+ accounts exist). Only if the user chooses to upload, prepare the caption and
+   hashtags using `tiktok-draft-upload` and run `python tiktok_upload.py "<final_video>" --account <selection>`
+   for the selected account(s).
