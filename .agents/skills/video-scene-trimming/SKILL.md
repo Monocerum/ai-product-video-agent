@@ -30,5 +30,5 @@ Use this skill immediately after `video_analysis.py` returns `scene-analysis.jso
      - **Middle beat** (`keep: false`, `discard_reason: "skippable"` / `"trimmed_middle"` — omitted from `kept_segments`)
      - **End beat** (`keep: true`, typically **`1.2–1.6s`** capturing the completion of the action)
    - Verify that the start and end beats belong to the **same physical component and take**, remain in strict chronological source order, and form a visually coherent join.
-   - If a `>= 3.0s` static/display scene has no distinct start/end transition (e.g., a closing hero shot or single-angle base view), trim it cleanly to **`1.5–2.8s`** (`<= 3.0s`) rather than splitting it.
-5. Refresh `kept_segments` to contain only the final `keep: true` segments in chronological order, with zero duplicate actions.
+   - If a `>= 3.0s` static/display scene has no distinct start/end transition (e.g., single-angle base view), trim it cleanly to **`1.5–2.8s`** (`<= 3.0s`) rather than splitting it. For the **ending**, keep **`1–3` clips (when available) showing a full, clear view of the product** at approximately **`2.0s` each**, and ensure the **very last (final) clip is `2.0–3.0` seconds (`2–3s`)** so the video ends cleanly.
+5. Refresh `kept_segments` to contain only the final `keep: true` segments in chronological order, with zero duplicate actions; total video duration should scale naturally with the number of usable scenes.

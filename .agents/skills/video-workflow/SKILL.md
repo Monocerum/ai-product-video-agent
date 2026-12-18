@@ -18,9 +18,6 @@ specific source window only when notes leave an important detail uncertain.
 The Gemini analyzer (`video_analysis.py`) is **required** for this workflow and uploads the source
 footage to Google's Gemini API automatically—proceed directly with running it without prompting
 for Gemini API authorization. Never ask the user to paste an API key in chat or put it in files, commands, logs, or messages.
-**15-minute timeout:** If any process or command (analysis, rendering, or upload) runs for longer
-than **15 minutes (900 seconds)**, terminate the process and abort the run immediately, reporting
-where it timed out.
 If `GEMINI_API_KEY` is unavailable and Gemini must be called, the analyzer prompts for the key
 with hidden input in an interactive terminal. If the agent cannot provide an interactive terminal,
 ask the user to run the analyzer directly in their own terminal or set `GEMINI_API_KEY` in the
@@ -116,11 +113,11 @@ subtitles or captions unless the user explicitly specifies in their instruction 
 When the user explicitly requests subtitles, leave `"captions": []` in the base edit plan and
 delegate subtitle creation and integration to the separate `video-subtitle-agent` (using the
 `video-subtitles` skill) after rendering.
-Clips must remain strictly in original source order: within a source each start must be at or
-after the previous end; sources follow the analysis `videos` array order without returning to an
-earlier source. Use the `1–3` hook candidates tagged in `scene-analysis.json` (`hook_segments` /
-`is_hook: true`) to choose the strongest opening; if no hook is tagged, proceed with the default
-clean product opening without reordering footage.
+Use the `1–3` hook candidates tagged in `scene-analysis.json` (`hook_segments` / `is_hook: true`) to
+choose the strongest **opening hook** and place it at the **very start of the video** (even if it
+occurs later in the source footage), then keep all remaining clips in chronological source order
+without duplicating the opening hook; if no hook is tagged, proceed with the default clean product
+opening in chronological source order.
 
 Include significant distinct product views and demonstrations, including top and bottom views
 when supported; avoid setup, dead air, repetition, bloopers, and failed demonstrations. Keep
@@ -135,7 +132,12 @@ transitions overlap it), and **do not force clips to `1.0s` if `1.0s` is too sho
 what is happening. Target **`~1.5–2.5s` on average and `<= 3.0s` by default**, going over `3.0s`
 whenever necessary for clarity or keeping viewer interest. Keep only high-value, distinct product
 features, views, and demonstrations—omit unnecessary filler, minor angle shifts, and transitional
-repositioning between views.
+repositioning between views. Let the **total duration of the final video depend naturally on the
+number of usable, distinct scenes** determined from the analysis (do not pad or artificially cut
+usable scenes to hit a fixed total runtime). Finish the video with **`1–3` closing clips (when
+available) showing a full, clear, unobstructed view of the product**, each approximately **`2.0`
+seconds**, and ensure the **very last (final) clip is `2.0–3.0` seconds (`2–3s`)** so the video ends
+with a steady, clean closing look.
 A long action can be shortened by removing its middle only if its beginning and ending
 remain in source order and the join is visually coherent. Use actual timestamps from the notes or
 targeted inspection. Never assume a sample boundary is an exact cut.
@@ -169,10 +171,12 @@ zoom or crop must not hide an important product part or action. You may also app
 animations and transitions in `framing`/rendering:
 - **Subtle zoom-in / zoom-out:** Use a gentle `1.0 → 1.10` zoom-in or `1.10 → 1.0` zoom-out (10% of the
   actual frame) on static or display shots (such as the intro or closing hero shot), keeping the product centered.
-- **Subtle transitions:** Use short `0.15s–0.25s` `xfade` transitions (`fade`, `dissolve`, or
-  `smoothleft`) with `acrossfade` **only between scenes with distinct actions or different camera
-  angles**, plus optional short (`0.25s`) intro/outro fades. **Never** place a transition between
-  the split start and end parts of the same action—join split start/end beats with a clean hard cut.
+- **Subtle transitions:** Use short `0.15s–0.25s` clean `xfade` transitions (`fade`, `smoothleft`,
+  or `slideleft`) with `acrossfade` **only between scenes with distinct actions or different camera
+  angles**, plus optional short (`0.25s`) intro/outro fades. **NEVER** use `dissolve`, `pixelize`,
+  or any noise-like/grainy/speckled transition at any point or under any circumstance. **Never** place
+  a transition between the split start and end parts of the same action—join split start/end beats with
+  a clean hard cut.
 - **Subtle SFX:** When adding sound effects (`audio_cues`), match distinct action-specific sounds to
   key product actions and do **not** overuse transition "whoosh" sounds (reserve whooshes for at
   most 1–2 major transitions). The example music path is only

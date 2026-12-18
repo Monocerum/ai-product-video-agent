@@ -30,7 +30,6 @@ CONTENT_LAYERS = ("frames",)
 MAX_OUTPUT_TOKENS = 4096
 THINKING_LEVEL = "minimal"
 POLL_TIMEOUT_SECONDS = 300
-MAX_PROCESS_SECONDS = 900
 BATCH_POLL_TIMEOUT_SECONDS = 3600
 PROMPT = (
     "Imagine yourself as a viewer scrolling through short-form TikTok/Reels product videos. "
@@ -63,7 +62,8 @@ PROMPT = (
     "holding a part still mid-action (set discard_reason='dead_air' even for 1-2s mid-action pauses "
     "between opening and closing), or it is setup or repetition (mark usability skippable or "
     "repetitive accordingly). Set keep=true and discard_reason='none' only for clean, complete, "
-    "active product demonstrations or views. "
+    "active product demonstrations or views (including clean full, clear views of the product "
+    "suitable for closing shots). "
     "Identify 1-3 strong hook candidate moments (scroll-stopping opening, striking reveal, or "
     "standout product action) by setting is_hook=true on those kept segments; if no clear hook "
     "exists, leave is_hook=false on all segments so the editor proceeds with the default opening. "
@@ -469,7 +469,6 @@ def analyze_sources(
     use_batch: bool = False,
 ) -> dict:
     cache_dir.mkdir(parents=True, exist_ok=True)
-    process_deadline = time.monotonic() + MAX_PROCESS_SECONDS
     client = None
     videos = []
     for index, path in enumerate(paths, 1):
@@ -499,8 +498,6 @@ def analyze_sources(
 
         segments = []
         for start, end, cache_path in windows:
-            if time.monotonic() >= process_deadline:
-                raise TimeoutError("Process exceeded 10-minute (600s) limit; terminating run.")
             if (start, end) in batch_results:
                 notes = batch_results[(start, end)]
             elif cache_path.exists():

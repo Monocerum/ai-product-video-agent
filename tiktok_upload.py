@@ -21,7 +21,6 @@ USER_INFO_URL = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,displa
 DEFAULT_REDIRECT_URI = "https://monocerum.github.io/ai-product-video-agent/"
 DEFAULT_CHUNK_SIZE = 64 * 1024 * 1024  # 64 MB (single chunk for <= 64 MB videos)
 POLL_TIMEOUT_SECONDS = 300
-MAX_PROCESS_SECONDS = 900
 
 
 def _read_env_file_key(name: str) -> str:
@@ -231,7 +230,6 @@ def upload_draft(video_path: Path, chunk_size: int = DEFAULT_CHUNK_SIZE, account
     video_size = video_path.stat().st_size
     if video_size <= 0:
         raise ValueError(f"Video file is empty: {video_path}")
-    process_deadline = time.monotonic() + MAX_PROCESS_SECONDS
 
     effective_chunk = min(chunk_size, video_size)
     total_chunks = max(1, video_size // effective_chunk)
@@ -286,7 +284,7 @@ def upload_draft(video_path: Path, chunk_size: int = DEFAULT_CHUNK_SIZE, account
                     raise RuntimeError(f"Chunk upload failed with HTTP {resp.status}")
             offset = end + 1
 
-    deadline = min(time.monotonic() + POLL_TIMEOUT_SECONDS, process_deadline)
+    deadline = time.monotonic() + POLL_TIMEOUT_SECONDS
     while True:
         status_resp = _post_json(STATUS_URL, token, {"publish_id": publish_id})
         status_data = status_resp.get("data", {})

@@ -94,7 +94,7 @@ Skip this section if you only want local video editing/rendering. To upload draf
 
 - [video_analysis.py](./video_analysis.py) analyzes each source video in **60-second windows** sampled at **1.0 fps** (configurable in `video_analysis.py`), tagging `1–3` strong hook candidates (`is_hook: true` / `hook_segments`) and discarding setup, dead air, fails, and repetitions.
 - Matching window analyses are cached locally under `temp/gemini-analysis-cache/` by content hash, window bounds, model, sampling, prompt, and schema. Delete cache files if you want a completely fresh API run.
-- Default render output is `1080x1920`, `30 fps` MP4 (`libx264` + `aac`), with a `15-minute (900s)` process timeout across analysis, rendering, and upload.
+- Default render output is `1080x1920`, `30 fps` MP4 (`libx264` + `aac`); final video duration scales with the number of usable scenes from the analysis (with a `2–3s` final closing clip).
 
 ---
 
