@@ -33,25 +33,27 @@ GEMINI_API_KEY=your_google_ai_studio_api_key
 ### 3. (Optional) Configure TikTok Draft Upload for Your Fork
 Skip this section if you only want local video editing/rendering. To upload drafts to your own TikTok account(s):
 
-1. **Host Terms, Privacy Policy & Redirect URI via GitHub Pages:**
-   - In your forked GitHub repo, go to **Settings → Pages**, deploy from the `main` branch and `/docs` folder (`docs/index.html`, `docs/terms.html`, `docs/privacy.html`, `docs/.nojekyll`).
-   - Your Pages URL will look like `https://<your-github-username>.github.io/<your-repo-name>/`.
-2. **Create a TikTok Developer App:**
+1. **Enable Live GitHub Pages for Terms, Privacy Policy & Redirect URI:**
+   - In your forked GitHub repository, go to **Settings → Pages**, set **Source** to **Deploy from a branch**, select the `main` branch and `/docs` folder (`docs/index.html`, `docs/terms.html`, `docs/privacy.html`, `docs/.nojekyll`), and click **Save**.
+   - Wait until GitHub Pages finishes deploying so your site is **live** at `https://<your-github-username>.github.io/<your-repo-name>/` — you will use this live GitHub Pages URL as your TikTok Sandbox **Redirect URI** and **URL property**.
+2. **Create a TikTok Developer App & Sandbox:**
    - In [TikTok for Developers](https://developers.tiktok.com/), create an app with **Login Kit** (`user.info.basic`) and **Content Posting API** (`video.upload`).
-   - Set your **Redirect URI** and **URL properties** to your GitHub Pages URL.
+   - Create a **Sandbox** inside your app (Sandbox is used for testing and personal draft uploads without needing Production App Review).
+   - In the **Sandbox** settings, set your **Redirect URI** and **URL properties** to your GitHub Pages URL.
    - Download TikTok's URL verification `.txt` file, replace `docs/tiktok*.txt` in your fork with your own verification file, commit, and push so GitHub Pages serves it.
-   - Add your TikTok test account(s) under **Sandbox → Target Users** (up to 10 accounts).
-3. **Add Client Credentials to `.env`:**
+   - Add your TikTok account(s) under **Sandbox → Target Users** (up to 10 accounts).
+3. **Add Sandbox Client Credentials to `.env`:**
+   Use the `client_key` and `client_secret` from your **Sandbox** (not the Production keys):
    ```env
-   TIKTOK_CLIENT_KEY=your_client_key
-   TIKTOK_CLIENT_SECRET=your_client_secret
+   TIKTOK_CLIENT_KEY=your_sandbox_client_key
+   TIKTOK_CLIENT_SECRET=your_sandbox_client_secret
    ```
 4. **Authorize Each Account & Exchange the Code:**
-   - Open TikTok's OAuth authorize URL for your `client_key` and `redirect_uri`:
+   - Open TikTok's OAuth authorize URL (replacing `YOUR_CLIENT_KEY` and `redirect_uri` with your own Sandbox client key and live GitHub Pages URL):
      ```text
      https://www.tiktok.com/v2/auth/authorize/?client_key=YOUR_CLIENT_KEY&scope=user.info.basic,video.upload&response_type=code&redirect_uri=https://<your-username>.github.io/<your-repo>/&state=auth
      ```
-   - After approving, copy the `code=` query parameter from the redirect URL and exchange it into `.env` (saves `TIKTOK_ACCESS_TOKEN_1`, `TIKTOK_REFRESH_TOKEN_1`, `TIKTOK_TOKEN_EXPIRES_AT_1`, and `TIKTOK_DISPLAY_NAME_1`):
+   - Click **Continue** to authorize the app, then copy the `code=` query parameter from the redirect URL and exchange it into `.env` (saves `TIKTOK_ACCESS_TOKEN_1`, `TIKTOK_REFRESH_TOKEN_1`, `TIKTOK_TOKEN_EXPIRES_AT_1`, and `TIKTOK_DISPLAY_NAME_1`):
      ```powershell
      python tiktok_upload.py --exchange-code --code "YOUR_AUTH_CODE" --redirect-uri "https://<your-username>.github.io/<your-repo>/" --account 1
      ```
@@ -65,9 +67,9 @@ Skip this section if you only want local video editing/rendering. To upload draf
 
 ## Usage
 
-1. **Add source videos to `input/`:**
-   - Single video: place it in `input/` (e.g., `input\product.mp4`).
-   - Multiple videos uploaded at once: place them together in a batch subfolder inside `input/` (e.g., `input\batch_001\`). Multiple videos are analyzed individually (for token/cache efficiency) and always combined into one final highlight video.
+1. **Provide source videos (via `input/` or Antigravity chat):**
+   - You can place video files directly in `input/` (e.g., `input\product.mp4`) **or upload/attach your input video(s) directly in the Antigravity chat** (or share a link).
+   - When multiple videos are uploaded at once, they are placed together in a batch subfolder inside `input/` (e.g., `input\batch_001\`), analyzed individually (for token/cache efficiency), and always combined into one final highlight video.
 2. **Ask the agent to edit your video:**
    - All optional preferences are asked upfront at the start:
      - **Audio mode:** Clean original audio (`Recommended, default`), Retain original audio only, or Mute original audio + add SFX

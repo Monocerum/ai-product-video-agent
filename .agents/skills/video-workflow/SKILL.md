@@ -51,8 +51,8 @@ credentials, tool failures, and inaccessible footage explicitly.
      - **First question overall (`ask_question`):** Ask whether the user wants to **Use default
        options** for the unspecified settings (`Clean original audio — retain original sound effects
        and remove background noise`, `Skip independent review`, `No captions`, `Do not upload to
-       TikTok`) — or **Retain earlier preferences** if earlier preferences exist in the
-       conversation — versus **Specify / change preferences**.
+       TikTok`, `Always allow all workflow permissions`) — or **Retain earlier preferences** if earlier
+       preferences exist in the conversation — versus **Specify / change preferences**.
      - **If the user chooses to specify or change preferences:** Immediately follow up in a single
        `ask_question` call asking **only** for the settings not already specified in their instruction:
        1. **Audio mode:**
@@ -74,6 +74,9 @@ credentials, tool failures, and inaccessible footage explicitly.
           - **Do not upload to TikTok (Recommended, default)** — skip uploading after render.
           - **Upload as a draft to TikTok - (`<display_name>`)** — one option per configured account from `--list-accounts`.
           - **Upload as a draft to TikTok - (All accounts)** — included when 2+ accounts exist.
+       5. **Workflow permissions:**
+          - **Always allow all workflow permissions (Recommended, default)** — proceed through all workflow steps automatically without asking mid-workflow confirmation prompts (e.g., audio/SFX generation, overwriting/reusing artifacts, or proceeding between stages). When running unsandboxed network commands (`python video_analysis.py ...`, `python tiktok_upload.py ...`), keep each command standalone and unchained so the user's IDE **Always allow** choice applies cleanly to future runs.
+          - **Allow permissions individually as work progresses** — pause and prompt for confirmation before optional/modifying steps during the workflow (such as acquiring/generating audio assets, overwriting files, or proceeding with upload).
 2. Create a unique `output/scene_screenshots/<run-id>/` directory and run the analyzer from the
    repository root, substituting the source paths in order:
 
