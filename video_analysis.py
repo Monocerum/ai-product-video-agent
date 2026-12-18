@@ -64,6 +64,9 @@ PROMPT = (
     "between opening and closing), or it is setup or repetition (mark usability skippable or "
     "repetitive accordingly). Set keep=true and discard_reason='none' only for clean, complete, "
     "active product demonstrations or views. "
+    "Identify 1-3 strong hook candidate moments (scroll-stopping opening, striking reveal, or "
+    "standout product action) by setting is_hook=true on those kept segments; if no clear hook "
+    "exists, leave is_hook=false on all segments so the editor proceeds with the default opening. "
     "A segment boundary at the section edge does not imply the action is complete."
 )
 
@@ -77,6 +80,7 @@ class Segment(BaseModel):
     shot_type: Literal["wide", "close-up", "demo", "unboxing", "other"]
     usability: Literal["usable", "skippable", "repetitive", "uncertain"]
     keep: bool
+    is_hook: bool = Field(default=False)
     discard_reason: Literal["none", "blocked", "fail", "dead_air", "setup", "repetitive", "uncertain"]
 
 
@@ -533,6 +537,7 @@ def analyze_sources(
                 **info,
                 "segments": segments,
                 "kept_segments": kept_segments,
+                "hook_segments": [s for s in kept_segments if s.get("is_hook")],
             }
         )
     return {

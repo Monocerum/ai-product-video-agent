@@ -1,60 +1,104 @@
 # AI Product Video Editing Agent
 
-The Gemini API produces concise, timestamped video notes. An editor uses those notes to plan and
-render a product video, and an independent reviewer checks the plan and output. Clips remain in
-the order of the original sources.
+Analyze raw product footage with the Gemini API, trim setup/fails/repetitions into a fast-paced 9:16 vertical highlight (`1080x1920`, `30 fps` H.264/AAC), optionally burn in per-word captions and run an independent review, and upload the finished video directly to TikTok as a draft.
 
-## Setup
+---
 
-- Python 3.10+ and FFmpeg/FFprobe on `PATH`.
-- Antigravity with access to this workspace and a separate reviewer agent.
-- A Gemini API key when uncached analysis is needed. Do not commit it or share it in chat.
+## Fork & Setup Guide
 
+Follow these steps after forking or cloning the repository:
+
+### 1. Prerequisites & Dependencies
+- Python `3.10+`
+- FFmpeg / FFprobe on `PATH` (or `imageio-ffmpeg`, installed via `requirements.txt`)
+- Antigravity with access to this workspace
+
+Install Python dependencies:
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-Running analysis uploads the supplied video files to Google's Gemini API and may incur charges.
-Use only footage you are authorized to upload. Gemini Files API uploads are retained by Google
-until they expire; consult Google's current data-retention terms before use.
+### 2. Create Your `.env` File
+Copy `.env.example` to `.env` (`.env` is gitignored — never commit API keys or tokens):
+```powershell
+Copy-Item .env.example .env
+```
+
+Set your **Gemini API key** in `.env`:
+```env
+GEMINI_API_KEY=your_google_ai_studio_api_key
+```
+> Running `video_analysis.py` uploads source videos to Google's Gemini Files API and may incur API usage/charges. Use only footage you are authorized to upload.
+
+### 3. (Optional) Configure TikTok Draft Upload for Your Fork
+Skip this section if you only want local video editing/rendering. To upload drafts to your own TikTok account(s):
+
+1. **Host Terms, Privacy Policy & Redirect URI via GitHub Pages:**
+   - In your forked GitHub repo, go to **Settings → Pages**, deploy from the `main` branch and `/docs` folder (`docs/index.html`, `docs/terms.html`, `docs/privacy.html`, `docs/.nojekyll`).
+   - Your Pages URL will look like `https://<your-github-username>.github.io/<your-repo-name>/`.
+2. **Create a TikTok Developer App:**
+   - In [TikTok for Developers](https://developers.tiktok.com/), create an app with **Login Kit** (`user.info.basic`) and **Content Posting API** (`video.upload`).
+   - Set your **Redirect URI** and **URL properties** to your GitHub Pages URL.
+   - Download TikTok's URL verification `.txt` file, replace `docs/tiktok*.txt` in your fork with your own verification file, commit, and push so GitHub Pages serves it.
+   - Add your TikTok test account(s) under **Sandbox → Target Users** (up to 10 accounts).
+3. **Add Client Credentials to `.env`:**
+   ```env
+   TIKTOK_CLIENT_KEY=your_client_key
+   TIKTOK_CLIENT_SECRET=your_client_secret
+   ```
+4. **Authorize Each Account & Exchange the Code:**
+   - Open TikTok's OAuth authorize URL for your `client_key` and `redirect_uri`:
+     ```text
+     https://www.tiktok.com/v2/auth/authorize/?client_key=YOUR_CLIENT_KEY&scope=user.info.basic,video.upload&response_type=code&redirect_uri=https://<your-username>.github.io/<your-repo>/&state=auth
+     ```
+   - After approving, copy the `code=` query parameter from the redirect URL and exchange it into `.env` (saves `TIKTOK_ACCESS_TOKEN_1`, `TIKTOK_REFRESH_TOKEN_1`, `TIKTOK_TOKEN_EXPIRES_AT_1`, and `TIKTOK_DISPLAY_NAME_1`):
+     ```powershell
+     python tiktok_upload.py --exchange-code --code "YOUR_AUTH_CODE" --redirect-uri "https://<your-username>.github.io/<your-repo>/" --account 1
+     ```
+   - Repeat with `--account 2` (etc.) for additional accounts, or update `DEFAULT_REDIRECT_URI` in [tiktok_upload.py](./tiktok_upload.py).
+   - Verify configured accounts:
+     ```powershell
+     python tiktok_upload.py --list-accounts
+     ```
+
+---
 
 ## Usage
 
-Provide source videos and instructions to the `video-workflow` skill. It runs:
+1. **Add source videos to `input/`:**
+   - Single video: place it in `input/` (e.g., `input\product.mp4`).
+   - Multiple videos uploaded at once: place them together in a batch subfolder inside `input/` (e.g., `input\batch_001\`). Multiple videos are analyzed individually (for token/cache efficiency) and always combined into one final highlight video.
+2. **Ask the agent to edit your video:**
+   - All optional preferences are asked upfront at the start:
+     - **Audio mode:** Clean original audio (`Recommended, default`), Retain original audio only, or Mute original audio + add SFX
+     - **Independent review:** Skip review (`Recommended, default`) or Run independent review
+     - **Captions:** No captions (`Recommended, default`) or per-word `.srt` captions (`Taglish`, `English`, or `Filipino`)
+     - **TikTok draft upload:** Do not upload (`Recommended, default`) or upload as draft to configured account(s)
+3. **Standalone CLI commands:**
+   - Analyze footage:
+     ```powershell
+     python video_analysis.py "input\product.mp4" --output "output\scene_screenshots\run-id\scene-analysis.json"
+     ```
+   - Upload a rendered video as a TikTok draft:
+     ```powershell
+     python tiktok_upload.py "output\final.mp4" --account 1
+     python tiktok_upload.py "output\final.mp4" --account all
+     ```
 
-```powershell
-python video_analysis.py "input\product.mp4" --output "output\scene_screenshots\run-id\scene-analysis.json"
-```
+---
 
-Supply multiple source paths before `--output` in the desired source order. The output path must
-be new. When an API request is needed, the analyzer uses `GEMINI_API_KEY` if set; otherwise it
-prompts for the key with hidden input in an interactive terminal. Cached-only runs do not prompt.
-For noninteractive runs, set the environment variable in the analyzer's process environment. Do
-not paste the key into chat, a command, or a file.
+## How Analysis & Caching Work
 
-Gemini 4 Hydrogen analyzes each video in 30-second windows sampled at 2 fps and returns
-short structured action, shot-type, and usability notes. These values are configured in
-[video_analysis.py](./video_analysis.py). Timestamps are approximate and brief events can be
-missed; the editor or reviewer inspects specific source windows when needed.
+- [video_analysis.py](./video_analysis.py) analyzes each source video in **60-second windows** sampled at **1.0 fps** (configurable in `video_analysis.py`), tagging `1–3` strong hook candidates (`is_hook: true` / `hook_segments`) and discarding setup, dead air, fails, and repetitions.
+- Matching window analyses are cached locally under `temp/gemini-analysis-cache/` by content hash, window bounds, model, sampling, prompt, and schema. Delete cache files if you want a completely fresh API run.
+- Default render output is `1080x1920`, `30 fps` MP4 (`libx264` + `aac`), with a `15-minute (900s)` process timeout across analysis, rendering, and upload.
 
-The editor uses the notes to select clips and plan framing, captions, and audio cues. A separate
-reviewer checks the notes, plan, and final video. The default render is 1080x1920, 30 fps MP4 with
-H.264 video and AAC audio. Existing outputs are not overwritten.
-
-## Caching
-
-Matching section analyses are reused from `temp/gemini-analysis-cache/`; identical results do not
-make another API request. Cache keys include the video content, section, model, sampling, prompt,
-and response schema. Cached notes can contain footage descriptions, so protect the cache like the
-source files. Delete specific cache files when a fresh analysis is needed.
-
-Gemini 4 Hydrogen supports **implicit** context caching, not explicit cache objects. Requests keep
-the system prompt and other shared settings stable; Google may reuse eligible matching prefixes,
-but cache hits and savings are not guaranteed. The analyzer reports API usage and cached token
-counts when provided. Different video windows are different inputs and need not share cached
-media context. See [Google's caching documentation](https://aistudio.google.com/docs/caching).
+---
 
 ## Skills
 
-- [video-workflow](.agents/skills/video-workflow/SKILL.md): analyze, edit, and render.
-- [video-review](.agents/skills/video-review/SKILL.md): independently review notes and output.
+- [video-workflow](.agents/skills/video-workflow/SKILL.md): Full analysis, planning, rendering, and upfront preference/upload workflow.
+- [video-scene-trimming](.agents/skills/video-scene-trimming/SKILL.md): Post-process `scene-analysis.json`, strip setup/mid-action pauses, and trim long scenes.
+- [video-review](.agents/skills/video-review/SKILL.md): Independent checkpoint review (`analysis`, `planning`, `final_output`).
+- [video-subtitles](.agents/skills/video-subtitles/SKILL.md): Generate and burn in per-word captions (`Taglish`, `English`, `Filipino`).
+- [tiktok-draft-upload](.agents/skills/tiktok-draft-upload/SKILL.md): Generate TikTok captions/hashtags and upload finished videos as drafts.

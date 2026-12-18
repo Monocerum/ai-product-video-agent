@@ -31,20 +31,28 @@ credentials, tool failures, and inaccessible footage explicitly.
 
 1. Use the supplied sources and instruction. If no instruction is supplied, produce a concise
    vertical product highlight that includes the significant product views and demonstrations
-   supported by the footage. For multiple videos, use the supplied source order; if it is unclear,
-   ask the user.
-   - **Edit preferences prompt (every edit request):** On **every** video edit request—including
-     when the user asks to re-edit the **same source video** they previously sent—check which
-     specifications the user already stated in their instruction. **Never re-prompt for any
-     specification already specified in the instruction** (e.g., if they already requested
-     "Taglish captions", "skip review", or "mute audio and add SFX", apply those directly; if all
-     optional settings are already specified, skip prompting altogether). For any **unspecified**
-     settings, ask upfront and wait for their selection before proceeding:
+   supported by the footage.
+   - **Multiple videos (batch folder & always combine):** Whenever multiple videos are uploaded or
+     supplied at once, create a dedicated subfolder inside `input/` (e.g., `input\batch_<run-id>\`)
+     to hold all videos from that upload batch together, and **always combine them into one final
+     edited video** (use the supplied source order; if unclear, ask upfront with the preferences).
+     Analyze the videos **individually** in one `video_analysis.py` call rather than pre-combining
+     raw footage in FFmpeg before analysis—this avoids wasting time/re-encoding on discarded raw
+     footage and preserves per-file local window caching while producing one unified
+     `scene-analysis.json`.
+   - **Edit preferences prompt (ALL prompts at the beginning):** On **every** video edit
+     request—including when the user asks to re-edit the **same source video** they previously
+     sent—check which specifications the user already stated in their instruction. **Never
+     re-prompt for any specification already specified in the instruction** (e.g., if they already
+     requested "Taglish captions", "skip review", "mute audio and add SFX", or "upload to
+     monocerum", apply those directly; if all optional settings are already specified, skip
+     prompting altogether). Run `python tiktok_upload.py --list-accounts` first if needed so all
+     account choices are ready, then ask **everything upfront** before starting analysis:
      - **First question overall (`ask_question`):** Ask whether the user wants to **Use default
        options** for the unspecified settings (`Clean original audio — retain original sound effects
-       and remove background noise`, `Skip independent review`, `No captions`) — or **Retain earlier
-       preferences** if earlier preferences exist in the conversation — versus **Specify / change
-       preferences**.
+       and remove background noise`, `Skip independent review`, `No captions`, `Do not upload to
+       TikTok`) — or **Retain earlier preferences** if earlier preferences exist in the
+       conversation — versus **Specify / change preferences**.
      - **If the user chooses to specify or change preferences:** Immediately follow up in a single
        `ask_question` call asking **only** for the settings not already specified in their instruction:
        1. **Audio mode:**
@@ -59,9 +67,13 @@ credentials, tool failures, and inaccessible footage explicitly.
           - **Add captions (Taglish per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
           - **Add captions (English per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
           - **Add captions (Filipino per-word .srt)** — delegate to `video-subtitle-agent` after rendering.
-          *(If the user requested captions in their instruction without specifying a language, still ask
-          via `ask_question` whether they want **Taglish (Recommended, default)**, **English**, or
-          **Filipino** before generating captions.)*
+          *(If the user requested captions in their instruction without specifying a language, still include
+          that language choice here — **Taglish (Recommended, default)**, **English**, or **Filipino** —
+          upfront.)*
+       4. **TikTok draft upload (`tiktok-draft-upload`):**
+          - **Do not upload to TikTok (Recommended, default)** — skip uploading after render.
+          - **Upload as a draft to TikTok - (`<display_name>`)** — one option per configured account from `--list-accounts`.
+          - **Upload as a draft to TikTok - (All accounts)** — included when 2+ accounts exist.
 2. Create a unique `output/scene_screenshots/<run-id>/` directory and run the analyzer from the
    repository root, substituting the source paths in order:
 
@@ -107,7 +119,9 @@ delegate subtitle creation and integration to the separate `video-subtitle-agent
 `video-subtitles` skill) after rendering.
 Clips must remain strictly in original source order: within a source each start must be at or
 after the previous end; sources follow the analysis `videos` array order without returning to an
-earlier source. Choose the strongest available opening without reordering footage.
+earlier source. Use the `1–3` hook candidates tagged in `scene-analysis.json` (`hook_segments` /
+`is_hook: true`) to choose the strongest opening; if no hook is tagged, proceed with the default
+clean product opening without reordering footage.
 
 Include significant distinct product views and demonstrations, including top and bottom views
 when supported; avoid setup, dead air, repetition, bloopers, and failed demonstrations. Keep
@@ -212,10 +226,8 @@ Report the output, notes, plan, final scene record and screenshots, duration and
 specifications, selected strategy, review results, and any unresolved issues. Report checks that
 could not be completed; do not treat Gemini's notes as proof of unseen details.
 
-**Social media upload (post-render prompt):** After the final rendering (and final review, if enabled)
-is complete, check configured accounts with `python tiktok_upload.py --list-accounts` and prompt the
-user via `ask_question` whether they want to upload the finished video as a TikTok draft (`Do not
-upload to TikTok (Recommended, default)`, `Upload as a draft to TikTok - (<display_name>)` for each
-account, or `Upload as a draft to TikTok - (All accounts)` when 2+ accounts exist). Only if the
-user chooses to upload, delegate to `social-media-agent` (using `tiktok-draft-upload`) for the
-selected account(s).
+**Social media upload (selected upfront):** If the user chose a TikTok draft upload option in the
+initial preferences prompt (or explicitly requested it in their instruction), once final rendering
+(and captions / final review, if enabled) is complete, prepare the caption and hashtags using
+`tiktok-draft-upload` and run `python tiktok_upload.py "<final_video>" --account <selection>` for
+the selected account(s) without prompting again.
