@@ -235,9 +235,9 @@ captions / final review, if enabled) is complete and the output video is ready:
    the rendered video** before deciding on TikTok upload (e.g., `I've reviewed the video — ready for
    TikTok upload options` vs `Done — no upload / I'd like edits`).
 2. **After** the user confirms they have reviewed the video and wants to proceed to upload options,
-   run `python tiktok_upload.py --list-accounts` and prompt via `ask_question` whether to upload the
-   finished video as a TikTok draft (`Do not upload to TikTok (Recommended, default)`, `Upload as a
-   draft to TikTok - (<display_name>)` for each account, or `Upload as a draft to TikTok - (All
-   accounts)` when 2+ accounts exist). Only if the user chooses to upload, prepare the caption and
-   hashtags using `tiktok-draft-upload` and run `python tiktok_upload.py "<final_video>" --account <selection>`
-   for the selected account(s).
+   run `python tiktok_upload.py --list-accounts` and prompt via `ask_question` for:
+   - **TikTok draft upload:** `Do not upload to TikTok (Recommended, default)`, `Upload as a draft to TikTok - (<display_name>)` for each account, or `Upload as a draft to TikTok - (All accounts)` when 2+ accounts exist.
+   - **Post caption language:** `Taglish (Recommended, default)`, `English`, or `Filipino`.
+   Only if the user chooses to upload, prepare the caption (in the selected language) and hashtags using
+   `tiktok-draft-upload` and run `python tiktok_upload.py "<final_video>" --account <selection>` for
+   the selected account(s).
